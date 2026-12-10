@@ -26,7 +26,7 @@ namespace ZombieParty.Services
             return entity;
         }
 
-        public async Task DeleteAsync(int id)
+        public virtual async Task DeleteAsync(int id) // virtual : ZombieTypeService va le override
         {
             var entity = await this.GetByIdAsync(id);
             if(entity != null)

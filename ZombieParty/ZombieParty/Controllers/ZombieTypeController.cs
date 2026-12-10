@@ -1,9 +1,5 @@
-﻿using System.Runtime.Intrinsics.X86;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Mvc;
 using ZombieParty.Models;
-using ZombieParty.Models.Data;
 using ZombieParty.Services;
 using ZombieParty.Utility;
 using ZombieParty.ViewModels;
@@ -13,107 +9,119 @@ namespace ZombieParty.Controllers
     public class ZombieTypeController : Controller
     {
         private IZombieTypeService _serviceZT { get; set; }
+        private IZombieService _serviceZ { get; set; }
 
-        public ZombieTypeController(IZombieTypeService serviceZT)
+        // Le contrôleur ne reçoit plus le DbContext : seulement les services
+        public ZombieTypeController(IZombieTypeService serviceZT, IZombieService serviceZ)
         {
             _serviceZT = serviceZT;
+            _serviceZ = serviceZ;
         }
 
         public async Task<IActionResult> Index()
         {
-            IEnumerable<ZombieType> zombieTypesList = await _serviceZT.GetAllAsync();
-
-            return View(zombieTypesList);
+            return View(await _serviceZT.GetAllAsync());
         }
 
-        //public async Task<IActionResult> Details(int id)
-        //{
-        //    var zombies = await _baseDonnees.Zombies.Where(z => z.ZombieTypeId == id).ToListAsync();
+        public async Task<IActionResult> Details(int id)
+        {
+            ZombieType? zombieType = await _serviceZT.GetByIdAsync(id);
+            if (zombieType == null)
+            {
+                return NotFound();
+            }
 
-        //    ZombieTypeVM zombieTypeVM = new()
-        //    {
-        //        ZombieType = new(),
-        //        ZombiesList = zombies,
-        //        ZombiesCount = zombies.Count(),
-        //        PointsAverage = zombies.Average(p => p.Point)
-        //    };
+            var zombies = await _serviceZ.GetAllByZombieTypeAsync(id);
 
-        //    zombieTypeVM.ZombieType = await _baseDonnees.ZombieTypes.FirstOrDefaultAsync(zt => zt.Id == id);
-        //    return View(zombieTypeVM);
-        //}
+            ZombieTypeVM zombieTypeVM = new()
+            {
+                ZombieType = zombieType,
+                ZombiesList = zombies,
+                ZombiesCount = zombies.Count,
+                // Average() plante sur une liste vide : on met 0 s'il n'y a aucun zombie
+                PointsAverage = zombies.Any() ? zombies.Average(p => p.Point) : 0
+            };
 
+            return View(zombieTypeVM);
+        }
 
-        ////GET CREATE
-        //public IActionResult Create()
-        //{
-        //    //ici pas grand intérêt à la mettre async
-        //    return View();
-        //}
+        //GET CREATE
+        public IActionResult Create()
+        {
+            return View();
+        }
 
-        ////POST
-        //[HttpPost]
-        //[ValidateAntiForgeryToken]
-        //public async Task<IActionResult> Create(ZombieType zombieType)
-        //{
-        //    if (ModelState.IsValid)
-        //    {
-        //        // Ajouter à la BD
-        //       await  _baseDonnees.ZombieTypes.AddAsync(zombieType);
-        //        _baseDonnees.SaveChanges();
-        //        TempData[AppConstants.Success] = $"{zombieType.TypeName} zombie type added";
-        //        return this.RedirectToAction("Index");
-        //    }
+        //POST CREATE
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(ZombieType zombieType)
+        {
+            if (ModelState.IsValid)
+            {
+                // CreateAsync fait déjà le SaveChangesAsync
+                await _serviceZT.CreateAsync(zombieType);
+                TempData[AppConstants.Success] = $"{zombieType.TypeName} zombie type added";
+                return this.RedirectToAction("Index");
+            }
 
-        //    return this.View(zombieType);
-        //}
+            return this.View(zombieType);
+        }
 
-        //public async Task<IActionResult> Edit(int id)
-        //{
-        //    ZombieType? zombieType = await _baseDonnees.ZombieTypes.FindAsync(id);
-            
-        //    return View(zombieType);
-        //}
+        //GET EDIT
+        public async Task<IActionResult> Edit(int id)
+        {
+            ZombieType? zombieType = await _serviceZT.GetByIdAsync(id);
+            if (zombieType == null)
+            {
+                return NotFound();
+            }
 
-        //[HttpPost]
-        //[ValidateAntiForgeryToken]
-        //public async Task<IActionResult> Edit(ZombieType zombieType)
-        //{
-        //    if (ModelState.IsValid)
-        //    {
-        //        _baseDonnees.ZombieTypes.Update(zombieType);
-        //       await _baseDonnees.SaveChangesAsync();
-        //        TempData[AppConstants.Success] = $"ZombieType {zombieType.TypeName} has been modified";
-        //        return this.RedirectToAction("Index");
-        //    }
+            return View(zombieType);
+        }
 
-        //    return View(zombieType);
-        //}
+        //POST EDIT
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(ZombieType zombieType)
+        {
+            if (ModelState.IsValid)
+            {
+                await _serviceZT.EditAsync(zombieType);
+                TempData[AppConstants.Success] = $"ZombieType {zombieType.TypeName} has been modified";
+                return this.RedirectToAction("Index");
+            }
 
-        //public async Task<IActionResult> Delete(int id)
-        //{
-        //    ZombieType? zombieType = await _baseDonnees.ZombieTypes.FindAsync(id);
-        //    if (zombieType == null)
-        //    {
-        //        return NotFound();
-        //    }
+            return View(zombieType);
+        }
 
-        //    return View(zombieType);
-        //}
+        //GET DELETE
+        public async Task<IActionResult> Delete(int id)
+        {
+            ZombieType? zombieType = await _serviceZT.GetByIdAsync(id);
+            if (zombieType == null)
+            {
+                return NotFound();
+            }
 
-        //[HttpPost]
-        //[ValidateAntiForgeryToken]
-        //public async Task<IActionResult> DeletePost(int id)
-        //{
-        //    ZombieType? zombieType = await _baseDonnees.ZombieTypes.FindAsync(id);
-        //    if (zombieType == null)
-        //    {
-        //        return NotFound();
-        //    }
+            return View(zombieType);
+        }
 
-        //    _baseDonnees.ZombieTypes.Remove(zombieType);
-        //     await _baseDonnees.SaveChangesAsync();
-        //    TempData[AppConstants.Success] = $"ZombieType {zombieType.TypeName} has been removed";
-        //    return RedirectToAction("Index");
-        //}
+        //POST DELETE
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeletePost(int id)
+        {
+            ZombieType? zombieType = await _serviceZT.GetByIdAsync(id);
+            if (zombieType == null)
+            {
+                return NotFound();
+            }
+
+            // Appelle le DeleteAsync "override" de ZombieTypeService :
+            // supprime, OU rend indisponible si des zombies l'utilisent encore
+            await _serviceZT.DeleteAsync(id);
+            TempData[AppConstants.Success] = $"ZombieType {zombieType.TypeName} has been removed";
+            return RedirectToAction("Index");
+        }
     }
 }

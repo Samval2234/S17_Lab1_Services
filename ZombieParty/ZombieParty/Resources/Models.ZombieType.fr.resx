@@ -132,4 +132,7 @@
   <data name="ZombieType" xml:space="preserve">
     <value>Type</value>
   </data>
+  <data name="IsDisponible" xml:space="preserve">
+    <value>Disponible</value>
+  </data>
 </root>
